@@ -706,7 +706,9 @@ function isUsed(name) {
 
 function renderSettings() {
   const s = state.settings;
-  $("#memberCount").textContent = `${s.members.length} 人：${s.members.join("、")}`;
+  $("#memberCount").innerHTML =
+    s.members.map((m, i) => `<span class="crew-chip c${i % 8}">${esc(m)}</span>`).join("") +
+    `<span class="crew-count">共 ${s.members.length} 人</span>`;
   const list = $("#memberList");
   if (!list.contains(document.activeElement)) {
     list.innerHTML = s.members.map((m, i) => `

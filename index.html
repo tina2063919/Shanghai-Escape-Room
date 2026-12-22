@@ -5,24 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>上海密室遊 2027 · 行程與分帳</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <h1>上海密室遊</h1>
-      <p class="sub">2027/04/03（六）– 04/07（三）· <span id="memberCount"></span></p>
-    </div>
-    <div class="topbar-actions">
-      <span id="syncStatus" class="badge">連線中…</span>
-      <button id="openSettings" class="icon-btn" title="成員與匯率設定" aria-label="設定">⚙</button>
+  <header class="hero">
+    <!-- 外灘天際線剪影 -->
+    <svg class="hero-skyline" viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#fff" d="M0,140 L0,104 L60,104 L60,88 L96,88 L96,100 L140,100 L140,76 L176,76 L176,96 L232,96 L232,64 L246,52 L260,64 L260,98 L320,98 L320,82 L352,82 L352,102 L410,102 L410,90 L452,90 L452,70 L470,70 L470,100 L520,100 L520,86 L548,86 L548,58 L556,50 L564,58 L564,96 L612,96 L612,104 L660,104 L660,80 L676,80 L676,60 L684,60 L684,40 L690,40 L690,20 L692,4 L694,20 L694,40 L700,40 L700,60 L708,60 L708,80 L724,80 L724,100 L780,100 L780,74 L800,74 L800,96 L860,96 L860,34 Q872,22 884,30 L884,96 L940,96 L940,52 L962,52 L966,44 L986,44 L990,52 L990,98 L1040,98 L1040,84 L1078,84 L1078,100 L1130,100 L1130,68 L1160,68 L1160,98 L1210,98 L1210,86 L1252,86 L1252,104 L1300,104 L1300,80 L1330,80 L1330,100 L1380,100 L1380,92 L1440,92 L1440,140 Z"/>
+    </svg>
+    <div class="hero-inner">
+      <div class="hero-top">
+        <div class="brand">
+          <div class="hero-pills">
+            <span class="pill">🗝 2027/04/03 – 04/07</span>
+            <span class="pill">📍 上海 · 外灘</span>
+            <span id="syncStatus" class="badge">連線中…</span>
+          </div>
+          <h1><span class="title-main">上海密室遊</span><span class="title-sub">行程與分帳本</span></h1>
+          <p class="tagline">解謎、夜遊外灘、小籠包，再把每一筆帳算清楚</p>
+        </div>
+        <div class="crew">
+          <div class="crew-head">
+            <span>同行夥伴</span>
+            <button id="openSettings" class="icon-btn" title="成員與匯率設定" aria-label="設定">⚙</button>
+          </div>
+          <p id="memberCount" class="crew-list"></p>
+        </div>
+      </div>
+
+      <nav class="tabs tabs-top" role="tablist">
+        <a href="#itinerary" data-tab="itinerary" role="tab"><span class="tab-ico">🗺️</span>行程規劃</a>
+        <a href="#ledger" data-tab="ledger" role="tab"><span class="tab-ico">🧾</span>記帳</a>
+        <a href="#settle" data-tab="settle" role="tab"><span class="tab-ico">⚖️</span>結算分錢</a>
+      </nav>
     </div>
   </header>
 
-  <nav class="tabs" role="tablist">
-    <a href="#itinerary" data-tab="itinerary" role="tab">① 行程</a>
-    <a href="#ledger" data-tab="ledger" role="tab">② 記帳</a>
-    <a href="#settle" data-tab="settle" role="tab">③ 結算</a>
+  <!-- 手機版底部導覽 -->
+  <nav class="tabs tabs-bottom" aria-label="分頁">
+    <a href="#itinerary" data-tab="itinerary"><span class="tab-ico">🗺️</span>行程</a>
+    <a href="#ledger" data-tab="ledger"><span class="tab-ico">🧾</span>記帳</a>
+    <a href="#settle" data-tab="settle"><span class="tab-ico">⚖️</span>結算</a>
   </nav>
 
   <div id="localBanner" class="banner" hidden>
@@ -33,7 +59,7 @@
     <!-- ① 行程 -->
     <section id="tab-itinerary" class="tab-panel">
       <div class="panel-head">
-        <h2>行程規劃</h2>
+        <h2><span class="h-ico">🗺️</span>行程規劃</h2>
         <p class="hint">點「＋ 新增」加入行程；點行程可編輯。每天標題可直接修改。</p>
       </div>
       <div id="itineraryDays" class="days"></div>
@@ -42,7 +68,7 @@
     <!-- ② 記帳 -->
     <section id="tab-ledger" class="tab-panel">
       <div class="panel-head">
-        <h2>記帳（誰先墊錢）</h2>
+        <h2><span class="h-ico">🧾</span>記帳 <small>誰先墊錢</small></h2>
       </div>
 
       <form id="expenseForm" class="card form-grid" autocomplete="off">
@@ -91,7 +117,7 @@
     <!-- ③ 結算 -->
     <section id="tab-settle" class="tab-panel">
       <div class="panel-head">
-        <h2>結算分錢</h2>
+        <h2><span class="h-ico">⚖️</span>結算分錢</h2>
         <p class="hint" id="settleCurrencyHint"></p>
       </div>
 
