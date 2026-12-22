@@ -330,6 +330,70 @@ label:has(> input.short) { flex-direction: row; align-items: center; flex-wrap: 
 .day-foot { padding: .6rem 1.1rem .9rem; border-top: 1px solid var(--line-soft); background: #fbfbfd; }
 .empty { color: var(--muted); font-size: .88rem; padding: 1rem; text-align: center; }
 
+/* ───────────── 待辦清單 ───────────── */
+.itin-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; align-items: start; }
+.itin-layout > * { min-width: 0; }
+@media (min-width: 960px) {
+  .itin-layout { grid-template-columns: minmax(0, 1fr) 340px; }
+  .todo-card { position: sticky; top: 1rem; }
+}
+@media (max-width: 959px) {
+  .todo-card { order: -1; }
+}
+.todo-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1rem 1.05rem; box-shadow: var(--shadow-sm);
+  background-image: linear-gradient(180deg, var(--brass-soft), #fff 90px);
+}
+.todo-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.todo-count { font-size: .78rem; font-weight: 700; color: var(--brass); white-space: nowrap; }
+.todo-progress { height: 6px; border-radius: 999px; background: var(--line-soft); margin: .6rem 0 .85rem; overflow: hidden; }
+.todo-progress span {
+  display: block; height: 100%; width: 0; border-radius: inherit;
+  background: linear-gradient(90deg, var(--jade), #3fb393); transition: width .4s ease;
+}
+.todo-form { display: flex; gap: .35rem; margin-bottom: .6rem; }
+.todo-form input { flex: 1; padding: .5rem .65rem; font-size: .9rem; }
+.todo-form select { flex: 0 0 5.6rem; padding: .5rem .35rem; font-size: .8rem; }
+.todo-form .btn { flex: 0 0 auto; font-size: 1.05rem; padding: .3rem .8rem; }
+.todo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+.todo {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .35rem;
+  padding: .3rem .35rem; border-radius: 10px; transition: background .15s;
+}
+.todo:hover { background: #f8f7fc; }
+.todo-check { position: relative; display: grid; place-items: center; cursor: pointer; }
+.todo-check input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.todo-check span {
+  width: 1.2rem; height: 1.2rem; border-radius: 6px; border: 2px solid #c9c6db; background: #fff;
+  display: grid; place-items: center; transition: all .15s;
+}
+.todo-check input:checked + span { background: var(--jade); border-color: var(--jade); }
+.todo-check input:checked + span::after { content: "✓"; color: #fff; font-size: .78rem; font-weight: 900; }
+.todo-check input:focus-visible + span { outline: 2px solid var(--brass); outline-offset: 2px; }
+.todo-text {
+  border: 1px solid transparent; background: transparent; padding: .3rem .4rem; font-size: .92rem; font-weight: 500;
+  border-radius: 8px;
+}
+.todo-text:hover { border-color: var(--line); }
+.todo-text:focus { background: #fff; }
+.todo.done .todo-text { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(108, 107, 130, .6); }
+.todo-who {
+  max-width: 5.6rem; border: none; background: var(--accent-soft); color: var(--indigo);
+  font-size: .74rem; font-weight: 700; padding: .2rem .3rem; border-radius: 999px; cursor: pointer;
+}
+.todo.done .todo-who { opacity: .55; }
+.todo-del {
+  border: none; background: none; color: #b5b3c6; cursor: pointer; font-size: .8rem;
+  width: 1.6rem; height: 1.6rem; border-radius: 8px; opacity: 0; transition: opacity .15s, background .15s, color .15s;
+}
+.todo:hover .todo-del, .todo-del:focus-visible { opacity: 1; }
+.todo-del:hover { background: var(--vermilion-soft); color: var(--neg); }
+@media (hover: none) { .todo-del { opacity: 1; } }
+.todo-list .empty { padding: .9rem .5rem; }
+.todo-foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .6rem; padding-top: .6rem; border-top: 1px dashed var(--line); }
+.todo-foot .hint { margin: 0; font-size: .74rem; }
+
 /* ───────────── ② 記帳 ───────────── */
 .list-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .8rem; }
 .filters { display: flex; gap: .4rem; }

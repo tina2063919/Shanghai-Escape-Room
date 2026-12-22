@@ -76,6 +76,7 @@ function createLocalStore() {
     d.settings ||= null;
     d.expenses ||= [];
     d.itinerary ||= [];
+    d.todos ||= {};
     return d;
   };
   let data = load();
@@ -93,6 +94,9 @@ function createLocalStore() {
       save();
     },
     async remove(coll, id) { data[coll] = data[coll].filter((x) => x.id !== id); save(); },
+    async setTodo(id, obj) { data.todos[id] = obj; save(); },
+    async patchTodo(id, patch) { if (data.todos[id]) Object.assign(data.todos[id], patch); save(); },
+    async removeTodo(id) { delete data.todos[id]; save(); },
     async saveSettings(patch) {
       data.settings = { ...(data.settings || DEFAULT_SETTINGS), ...patch };
       if (patch.dayTitles) data.settings.dayTitles = { ...(data.settings.dayTitles || {}), ...patch.dayTitles };
@@ -107,7 +111,7 @@ async function createFirebaseStore(cfg) {
   const app = initializeApp(cfg);
   const db = fs.getFirestore(app);
   const tripRef = fs.doc(db, "trips", TRIP_ID);
-  const data = { settings: null, expenses: [], itinerary: [] };
+  const data = { settings: null, expenses: [], itinerary: [], todos: {} };
   const ready = { settings: false, expenses: false, itinerary: false };
   const listeners = [];
   const emit = () => {
@@ -123,6 +127,7 @@ async function createFirebaseStore(cfg) {
       fs.setDoc(tripRef, { settings: DEFAULT_SETTINGS }, { merge: true }).catch(onErr);
     }
     data.settings = snap.exists() ? snap.data().settings || null : null;
+    data.todos = snap.exists() ? snap.data().todos || {} : {};
     ready.settings = true;
     if (snap.metadata.hasPendingWrites) setStatus("同步中…", "warn");
     else if (snap.metadata.fromCache) setStatus("離線（重新連線後會自動同步）", "warn");
@@ -145,12 +150,16 @@ async function createFirebaseStore(cfg) {
     update: (coll, id, patch) => fs.updateDoc(fs.doc(tripRef, coll, id), patch),
     remove: (coll, id) => fs.deleteDoc(fs.doc(tripRef, coll, id)),
     saveSettings: (patch) => fs.setDoc(tripRef, { settings: patch }, { merge: true }),
+    // 待辦存在旅程文件的 todos 欄位（map），逐項以欄位路徑更新，多人同時編輯也不會互相覆蓋
+    setTodo: (id, obj) => fs.setDoc(tripRef, { todos: { [id]: obj } }, { merge: true }),
+    patchTodo: (id, patch) => fs.updateDoc(tripRef, ...Object.entries(patch).flatMap(([k, v]) => [new fs.FieldPath("todos", id, k), v])),
+    removeTodo: (id) => fs.updateDoc(tripRef, new fs.FieldPath("todos", id), fs.deleteField()),
   };
 }
 
 /* ───────────────────────── 狀態 ───────────────────────── */
 let store;
-let state = { settings: { ...DEFAULT_SETTINGS }, expenses: [], itinerary: [] };
+let state = { settings: { ...DEFAULT_SETTINGS }, expenses: [], itinerary: [], todos: [] };
 let editingExpenseId = null;
 let editingItinId = null;
 let lastDate = TRIP_DAYS[0];
@@ -161,7 +170,10 @@ function normalize(raw) {
   settings.memberIcons = { ...DEFAULT_SETTINGS.memberIcons, ...((raw.settings || {}).memberIcons || {}) };
   settings.rate = Number(settings.rate) > 0 ? Number(settings.rate) : DEFAULT_SETTINGS.rate;
   if (!Array.isArray(settings.members) || !settings.members.length) settings.members = [...DEFAULT_SETTINGS.members];
-  return { settings, expenses: raw.expenses || [], itinerary: raw.itinerary || [] };
+  const todos = Object.entries(raw.todos || {})
+    .filter(([, t]) => t && typeof t === "object")
+    .map(([id, t]) => ({ ...t, id }));
+  return { settings, expenses: raw.expenses || [], itinerary: raw.itinerary || [], todos };
 }
 
 /* ───────────────────────── 計算 ───────────────────────── */
@@ -452,6 +464,77 @@ function bindItinerary() {
     $("#itinDialog").close();
     await store.remove("itinerary", editingItinId);
     toast("已刪除");
+  });
+}
+
+/* ───────────────────────── 待辦清單（不需登入） ───────────────────────── */
+let todoPending = false;
+function renderTodos() {
+  const list = $("#todoList");
+  const form = $("#todoForm");
+  fillSelect(form.who, ["", ...state.settings.members], true, (m) => (m ? memberText(m) : "負責人"));
+  // 正在編輯某項時先不重畫，離開欄位後再更新
+  if (list.contains(document.activeElement) && document.activeElement.matches("input[type=text],select")) {
+    todoPending = true;
+    return;
+  }
+  todoPending = false;
+  const todos = [...state.todos].sort((a, b) => (a.done - b.done) || (a.createdAt || 0) - (b.createdAt || 0));
+  const done = todos.filter((t) => t.done).length;
+  $("#todoCount").textContent = todos.length ? `${done} / ${todos.length} 完成` : "";
+  $("#todoBar").style.width = todos.length ? `${(done / todos.length) * 100}%` : "0";
+  $("#todoClearDone").hidden = !done;
+  const opts = (who) => ["", ...new Set([...state.settings.members, ...(who ? [who] : [])])]
+    .map((m) => `<option value="${esc(m)}" ${m === (who || "") ? "selected" : ""}>${m ? esc(memberText(m)) : "—"}</option>`).join("");
+  list.innerHTML = todos.length ? todos.map((t) => `
+    <li class="todo ${t.done ? "done" : ""}" data-id="${esc(t.id)}">
+      <label class="todo-check"><input type="checkbox" data-todo-toggle ${t.done ? "checked" : ""} aria-label="完成" /><span></span></label>
+      <input type="text" class="todo-text" data-todo-text value="${esc(t.text)}" maxlength="100" aria-label="待辦內容" />
+      <select class="todo-who" data-todo-who aria-label="負責人">${opts(t.who)}</select>
+      <button type="button" class="todo-del" data-todo-del title="刪除" aria-label="刪除">✕</button>
+    </li>`).join("") : `<li class="empty">還沒有待辦事項</li>`;
+}
+
+function bindTodos() {
+  const list = $("#todoList");
+  $("#todoForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const text = f.text.value.trim();
+    if (!text) return;
+    try {
+      await store.setTodo(uid(), { text, who: f.who.value, done: false, createdAt: Date.now() });
+      f.text.value = "";
+      f.text.focus();
+    } catch (err) { console.error(err); toast("新增失敗：" + err.message); }
+  });
+  const idOf = (el) => el.closest(".todo")?.dataset.id;
+  list.addEventListener("change", (e) => {
+    const id = idOf(e.target);
+    if (!id) return;
+    if (e.target.matches("[data-todo-toggle]")) store.patchTodo(id, { done: e.target.checked });
+    else if (e.target.matches("[data-todo-who]")) store.patchTodo(id, { who: e.target.value });
+    else if (e.target.matches("[data-todo-text]")) {
+      const text = e.target.value.trim();
+      if (text) store.patchTodo(id, { text });
+      else e.target.value = state.todos.find((t) => t.id === id)?.text || "";
+    }
+  });
+  list.addEventListener("keydown", (e) => {
+    if (e.target.matches("[data-todo-text]") && e.key === "Enter") e.target.blur();
+  });
+  list.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-todo-del]")) return;
+    const id = idOf(e.target);
+    const t = state.todos.find((x) => x.id === id);
+    if (t && confirm(`刪除待辦「${t.text}」？`)) store.removeTodo(id);
+  });
+  list.addEventListener("focusout", () => setTimeout(() => todoPending && renderTodos(), 0));
+  $("#todoClearDone").addEventListener("click", async () => {
+    const done = state.todos.filter((t) => t.done);
+    if (!done.length || !confirm(`清除 ${done.length} 項已完成的待辦？`)) return;
+    await Promise.all(done.map((t) => store.removeTodo(t.id)));
+    toast("已清除");
   });
 }
 
@@ -895,6 +978,7 @@ function bindSettings() {
 /* ───────────────────────── 啟動 ───────────────────────── */
 function renderAll() {
   renderItinerary();
+  renderTodos();
   renderLedgerForm();
   renderExpenseList();
   renderSettle();
@@ -908,6 +992,7 @@ async function init() {
   bindSettle();
   bindSettings();
   bindAuth();
+  bindTodos();
 
   if (FIREBASE_CONFIG) {
     try {

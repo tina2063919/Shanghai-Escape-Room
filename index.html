@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
   <!-- 更新 CSS/JS 後請把 ?v= 改成新的值，避免瀏覽器使用舊快取 -->
-  <link rel="stylesheet" href="style.css?v=20261222-2" />
+  <link rel="stylesheet" href="style.css?v=20261222-3" />
 </head>
 <body>
   <header class="hero">
@@ -65,7 +65,28 @@
         <h2><span class="h-ico">🗺️</span>行程規劃</h2>
         <p class="hint">點「＋ 新增」加入行程；點行程可編輯。每天標題可直接修改。</p>
       </div>
-      <div id="itineraryDays" class="days"></div>
+      <div class="itin-layout">
+        <div id="itineraryDays" class="days"></div>
+
+        <!-- 待辦清單（不需登入即可新增／修改／刪除） -->
+        <aside class="todo-card" aria-label="待辦清單">
+          <div class="todo-head">
+            <h3>📝 待辦清單</h3>
+            <span id="todoCount" class="todo-count"></span>
+          </div>
+          <div class="todo-progress"><span id="todoBar"></span></div>
+          <form id="todoForm" class="todo-form" autocomplete="off">
+            <input type="text" name="text" placeholder="新增待辦事項…" maxlength="100" required />
+            <select name="who" aria-label="負責人"></select>
+            <button type="submit" class="btn primary small" aria-label="新增待辦">＋</button>
+          </form>
+          <ul id="todoList" class="todo-list"></ul>
+          <div class="todo-foot">
+            <span class="hint">所有人都能新增、勾選、修改與刪除</span>
+            <button type="button" id="todoClearDone" class="link-btn" hidden>清除已完成</button>
+          </div>
+        </aside>
+      </div>
     </section>
 
     <!-- ② 記帳 -->
@@ -215,6 +236,6 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script type="module" src="app.js?v=20261222-2"></script>
+  <script type="module" src="app.js?v=20261222-3"></script>
 </body>
 </html>
