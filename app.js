@@ -28,6 +28,9 @@ const memberLabel = (name, cls = "m-ico") => {
   const ico = memberIcon(name);
   return (ico ? `<span class="${cls}">${esc(ico)}</span>` : "") + esc(name);
 };
+// 純文字版（給 <option>、複製文字用，未跳脫）
+const memberText = (name) => (memberIcon(name) ? `${memberIcon(name)} ${name}` : name);
+const memberLabels = (names) => names.map((n) => memberLabel(n)).join("、");
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const todayISO = () => {
   const d = new Date();
@@ -375,9 +378,9 @@ function bindItinerary() {
 }
 
 /* ───────────────────────── ② 記帳 ───────────────────────── */
-function fillSelect(sel, values, keep = true) {
+function fillSelect(sel, values, keep = true, label = (v) => v) {
   const cur = sel.value;
-  sel.innerHTML = values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  sel.innerHTML = values.map((v) => `<option value="${esc(v)}">${esc(label(v))}</option>`).join("");
   if (keep && values.includes(cur)) sel.value = cur;
 }
 
@@ -446,7 +449,7 @@ function expenseCard(e) {
   const isRepay = e.category === REPAY;
   const split = e.splitWith || [];
   const allMembers = split.length === s.members.length && s.members.every((m) => split.includes(m));
-  const splitText = isRepay ? `收款：${esc(split.join("、"))}` : `分攤：${allMembers ? "全員" : esc(split.join("、"))}（${split.length} 人）`;
+  const splitText = isRepay ? `收款：${memberLabels(split)}` : `分攤：${allMembers ? "全員" : memberLabels(split)}（${split.length} 人）`;
   return `
     <div class="exp ${editingExpenseId === e.id ? "editing" : ""}" data-id="${esc(e.id)}">
       <div>
@@ -455,7 +458,7 @@ function expenseCard(e) {
       </div>
       <div class="exp-amt">${fmtAmount(e.amount, e.currency || "CNY")}</div>
       <div class="exp-meta">
-        ${dayLabel(e.date)} · <b>${esc(e.payer)}</b> ${isRepay ? "轉帳" : "墊付"} · ${esc(e.method)}<br />
+        ${dayLabel(e.date)} · <b>${memberLabel(e.payer)}</b> ${isRepay ? "轉帳" : "墊付"} · ${esc(e.method)}<br />
         ${splitText}${e.note ? ` · ${esc(e.note)}` : ""}
       </div>
       <div class="exp-actions">
@@ -475,7 +478,7 @@ function renderExpenseList() {
   const people = allPeople(state.settings, state.expenses);
   const dv = fd.value, pv = fp.value;
   fd.innerHTML = `<option value="">全部日期</option>` + dates.map((d) => `<option value="${esc(d)}">${dayLabel(d)}</option>`).join("");
-  fp.innerHTML = `<option value="">全部人</option>` + people.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+  fp.innerHTML = `<option value="">全部人</option>` + people.map((p) => `<option value="${esc(p)}">${esc(memberText(p))}</option>`).join("");
   if (dates.includes(dv)) fd.value = dv;
   if (people.includes(pv)) fp.value = pv;
 
@@ -491,7 +494,7 @@ function renderExpenseList() {
 function renderLedgerForm() {
   const f = $("#expenseForm");
   fillSelect(f.category, [...CATEGORIES, REPAY]);
-  fillSelect(f.payer, state.settings.members);
+  fillSelect(f.payer, state.settings.members, true, memberText);
   fillSelect(f.method, METHODS);
   renderSplitBoxes();
 }
@@ -572,7 +575,7 @@ function renderSettle() {
     : transfers.length
       ? transfers.map((t, i) => `
         <div class="transfer">
-          <span class="who">${esc(t.from)}</span><span class="arrow">→ 轉給 →</span><span class="who">${esc(t.to)}</span>
+          <span class="who">${memberLabel(t.from)}</span><span class="arrow">→ 轉給 →</span><span class="who">${memberLabel(t.to)}</span>
           <span class="amt">${fmtCents(t.cents, cur)}</span>
           <button class="btn small" data-settle="${i}">標記已轉帳</button>
         </div>`).join("")
@@ -585,7 +588,7 @@ function renderSettle() {
     <tbody>${b.people.map((p) => {
       const n = b.net[p];
       return `<tr>
-        <td>${esc(p)}</td>
+        <td>${memberLabel(p)}</td>
         <td>${fmtCents(b.paid[p], cur)}</td>
         <td>${fmtCents(b.share[p], cur)}</td>
         ${hasRepay ? `<td>${fmtCents(b.sent[p], cur)}</td><td>${fmtCents(b.received[p], cur)}</td>` : ""}
@@ -611,7 +614,7 @@ function renderSettle() {
     const shares = Object.fromEntries(dates.map((d) => [d, dayShare(byDate[d])]));
     const total = (d) => byDate[d].reduce((t, e) => t + toBaseCents(e, s), 0);
     $("#dailyMatrix").innerHTML = `
-      <thead><tr><th>日期</th>${b.people.map((p) => `<th>${esc(p)}</th>`).join("")}<th>當日合計</th></tr></thead>
+      <thead><tr><th>日期</th>${b.people.map((p) => `<th>${memberLabel(p)}</th>`).join("")}<th>當日合計</th></tr></thead>
       <tbody>${dates.map((d) => `<tr><td>${dayLabel(d)}</td>${b.people.map((p) => `<td>${shares[d][p] ? fmtCents(shares[d][p], cur) : "–"}</td>`).join("")}<td><b>${fmtCents(total(d), cur)}</b></td></tr>`).join("")}</tbody>
       <tfoot><tr><td>總計</td>${b.people.map((p) => `<td>${fmtCents(b.share[p], cur)}</td>`).join("")}<td>${fmtCents(sum(b.share), cur)}</td></tr></tfoot>`;
 
@@ -634,10 +637,10 @@ function renderSettle() {
               <tbody>${list.map((e) => `<tr>
                 <td class="left">${esc(e.name)}${e.note ? `<div class="muted">${esc(e.note)}</div>` : ""}</td>
                 <td class="left">${esc(e.category)}</td>
-                <td class="left">${esc(e.payer)}</td>
+                <td class="left">${memberLabel(e.payer)}</td>
                 <td class="left">${esc(e.method)}</td>
                 <td>${fmtAmount(e.amount, e.currency || "CNY")}${(e.currency || "CNY") !== cur ? `<div class="muted">≈ ${fmtCents(toBaseCents(e, s), cur)}</div>` : ""}</td>
-                <td class="left">${esc((e.splitWith || []).join("、"))}</td>
+                <td class="left">${memberLabels(e.splitWith || [])}</td>
               </tr>`).join("")}</tbody>
             </table></div>
           </div>
@@ -650,7 +653,7 @@ function renderSettle() {
   $("#repayList").innerHTML = repays.map((e) => `
     <div class="transfer">
       <span class="muted">${dayLabel(e.date)}</span>
-      <span class="who">${esc(e.payer)}</span><span class="arrow">→</span><span class="who">${esc((e.splitWith || []).join("、"))}</span>
+      <span class="who">${memberLabel(e.payer)}</span><span class="arrow">→</span><span class="who">${memberLabels(e.splitWith || [])}</span>
       <span class="amt">${fmtAmount(e.amount, e.currency || "CNY")}</span>
       <button class="btn small danger" data-unsettle="${esc(e.id)}">撤銷</button>
     </div>`).join("");
@@ -662,11 +665,11 @@ function settleText() {
   const b = computeBalances(s, state.expenses);
   const lines = ["【上海密室遊 2027 分帳結算】", ""];
   if (!lastTransfers.length) lines.push("大家都結清了 🎉");
-  else lastTransfers.forEach((t) => lines.push(`${t.from} → ${t.to}：${fmtCents(t.cents, cur)}`));
+  else lastTransfers.forEach((t) => lines.push(`${memberText(t.from)} → ${memberText(t.to)}：${fmtCents(t.cents, cur)}`));
   lines.push("", "— 每人收支 —");
   b.people.forEach((p) => {
     const n = b.net[p];
-    lines.push(`${p}：墊付 ${fmtCents(b.paid[p], cur)}／分攤 ${fmtCents(b.share[p], cur)}／${n > 0 ? "應收" : n < 0 ? "應付" : "結清"} ${n ? fmtCents(Math.abs(n), cur) : ""}`.trim());
+    lines.push(`${memberText(p)}：墊付 ${fmtCents(b.paid[p], cur)}／分攤 ${fmtCents(b.share[p], cur)}／${n > 0 ? "應收" : n < 0 ? "應付" : "結清"} ${n ? fmtCents(Math.abs(n), cur) : ""}`.trim());
   });
   if (cur === "CNY" || state.expenses.some((e) => (e.currency || "CNY") !== cur)) lines.push("", `匯率：1 人民幣 = ${s.rate} 台幣`);
   lines.push(location.href.split("#")[0]);
