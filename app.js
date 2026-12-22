@@ -7,6 +7,8 @@ const DEFAULT_SETTINGS = {
   baseCurrency: "CNY",
   rate: 4.5, // 1 CNY = ? TWD
   dayTitles: {},
+  // 同行夥伴 icon（成員名稱 → emoji；空字串代表不顯示）
+  memberIcons: { "夏夏": "🩵", "慷": "🦊", "ROSE": "🌹", "Daisy": "🌼", "柚柚": "🍐" },
 };
 const CATEGORIES = ["密室門票", "餐飲", "交通", "住宿", "景點娛樂", "購物", "其他"];
 const METHODS = ["現金", "信用卡", "支付寶", "微信支付", "銀行轉帳", "其他"];
@@ -20,6 +22,12 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const memberIcon = (name) => String(state.settings.memberIcons?.[name] || "").trim();
+// 回傳已跳脫的「icon + 名字」HTML
+const memberLabel = (name, cls = "m-ico") => {
+  const ico = memberIcon(name);
+  return (ico ? `<span class="${cls}">${esc(ico)}</span>` : "") + esc(name);
+};
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const todayISO = () => {
   const d = new Date();
@@ -144,6 +152,7 @@ let lastDate = TRIP_DAYS[0];
 function normalize(raw) {
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
   settings.dayTitles = { ...(settings.dayTitles || {}) };
+  settings.memberIcons = { ...DEFAULT_SETTINGS.memberIcons, ...((raw.settings || {}).memberIcons || {}) };
   settings.rate = Number(settings.rate) > 0 ? Number(settings.rate) : DEFAULT_SETTINGS.rate;
   if (!Array.isArray(settings.members) || !settings.members.length) settings.members = [...DEFAULT_SETTINGS.members];
   return { settings, expenses: raw.expenses || [], itinerary: raw.itinerary || [] };
@@ -377,7 +386,7 @@ function renderSplitBoxes() {
   const checked = new Set($$("input", box).filter((i) => i.checked).map((i) => i.value));
   const first = !box.children.length;
   box.innerHTML = state.settings.members.map((m) => `
-    <label class="chip-check"><input type="checkbox" value="${esc(m)}" ${first || checked.has(m) ? "checked" : ""} /><span>${esc(m)}</span></label>`).join("");
+    <label class="chip-check"><input type="checkbox" value="${esc(m)}" ${first || checked.has(m) ? "checked" : ""} /><span>${memberLabel(m)}</span></label>`).join("");
   updateSplitPreview();
 }
 
@@ -707,12 +716,13 @@ function isUsed(name) {
 function renderSettings() {
   const s = state.settings;
   $("#memberCount").innerHTML =
-    s.members.map((m, i) => `<span class="crew-chip c${i % 8}">${esc(m)}</span>`).join("") +
+    s.members.map((m, i) => `<span class="crew-chip c${i % 8}">${memberLabel(m, "crew-ico")}</span>`).join("") +
     `<span class="crew-count">共 ${s.members.length} 人</span>`;
   const list = $("#memberList");
   if (!list.contains(document.activeElement)) {
     list.innerHTML = s.members.map((m, i) => `
       <li>
+        <input class="icon-input" value="${esc(memberIcon(m))}" data-icon="${i}" maxlength="8" placeholder="🙂" aria-label="${esc(m)} 的 icon" title="輸入一個 emoji 當作 icon" />
         <input value="${esc(m)}" data-rename="${i}" maxlength="20" aria-label="成員名稱" />
         <button class="btn small danger" data-remove="${i}" ${isUsed(m) ? "disabled title='已有帳目使用，無法移除'" : ""}>移除</button>
       </li>`).join("");
@@ -732,9 +742,13 @@ function bindSettings() {
   $("#addMemberForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = e.target.name.value.trim();
+    const icon = e.target.icon.value.trim();
     if (!name) return;
     if (state.settings.members.includes(name)) return toast("已有同名成員");
-    await store.saveSettings({ members: [...state.settings.members, name] });
+    await store.saveSettings({
+      members: [...state.settings.members, name],
+      memberIcons: { ...state.settings.memberIcons, [name]: icon },
+    });
     e.target.reset();
     toast(`已新增 ${name}`);
   });
@@ -750,6 +764,13 @@ function bindSettings() {
   });
 
   $("#memberList").addEventListener("change", async (e) => {
+    const iconInput = e.target.closest("[data-icon]");
+    if (iconInput) {
+      const name = state.settings.members[Number(iconInput.dataset.icon)];
+      await store.saveSettings({ memberIcons: { ...state.settings.memberIcons, [name]: iconInput.value.trim() } });
+      iconInput.blur();
+      return toast(`已更新 ${name} 的 icon`);
+    }
     const input = e.target.closest("[data-rename]");
     if (!input) return;
     const oldName = state.settings.members[Number(input.dataset.rename)];
@@ -758,7 +779,10 @@ function bindSettings() {
     if (state.settings.members.includes(newName)) { toast("已有同名成員"); input.value = oldName; return; }
     if (!confirm(`把「${oldName}」改名為「${newName}」？所有相關帳目會一起更新。`)) { input.value = oldName; return; }
     const affected = state.expenses.filter((x) => x.payer === oldName || (x.splitWith || []).includes(oldName));
-    await store.saveSettings({ members: state.settings.members.map((m) => (m === oldName ? newName : m)) });
+    await store.saveSettings({
+      members: state.settings.members.map((m) => (m === oldName ? newName : m)),
+      memberIcons: { ...state.settings.memberIcons, [newName]: memberIcon(oldName), [oldName]: "" },
+    });
     await Promise.all(affected.map((x) => store.update("expenses", x.id, {
       payer: x.payer === oldName ? newName : x.payer,
       splitWith: (x.splitWith || []).map((p) => (p === oldName ? newName : p)),
