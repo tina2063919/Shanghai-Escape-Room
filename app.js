@@ -77,6 +77,7 @@ function createLocalStore() {
     d.expenses ||= [];
     d.itinerary ||= [];
     d.todos ||= {};
+    d.rooms ||= {};
     return d;
   };
   let data = load();
@@ -94,9 +95,9 @@ function createLocalStore() {
       save();
     },
     async remove(coll, id) { data[coll] = data[coll].filter((x) => x.id !== id); save(); },
-    async setTodo(id, obj) { data.todos[id] = obj; save(); },
-    async patchTodo(id, patch) { if (data.todos[id]) Object.assign(data.todos[id], patch); save(); },
-    async removeTodo(id) { delete data.todos[id]; save(); },
+    async setItem(field, id, obj) { data[field][id] = obj; save(); },
+    async patchItem(field, id, patch) { if (data[field][id]) Object.assign(data[field][id], patch); save(); },
+    async removeItem(field, id) { delete data[field][id]; save(); },
     async saveSettings(patch) {
       data.settings = { ...(data.settings || DEFAULT_SETTINGS), ...patch };
       if (patch.dayTitles) data.settings.dayTitles = { ...(data.settings.dayTitles || {}), ...patch.dayTitles };
@@ -111,7 +112,7 @@ async function createFirebaseStore(cfg) {
   const app = initializeApp(cfg);
   const db = fs.getFirestore(app);
   const tripRef = fs.doc(db, "trips", TRIP_ID);
-  const data = { settings: null, expenses: [], itinerary: [], todos: {} };
+  const data = { settings: null, expenses: [], itinerary: [], todos: {}, rooms: {} };
   const ready = { settings: false, expenses: false, itinerary: false };
   const listeners = [];
   const emit = () => {
@@ -128,6 +129,7 @@ async function createFirebaseStore(cfg) {
     }
     data.settings = snap.exists() ? snap.data().settings || null : null;
     data.todos = snap.exists() ? snap.data().todos || {} : {};
+    data.rooms = snap.exists() ? snap.data().rooms || {} : {};
     ready.settings = true;
     if (snap.metadata.hasPendingWrites) setStatus("同步中…", "warn");
     else if (snap.metadata.fromCache) setStatus("離線（重新連線後會自動同步）", "warn");
@@ -150,16 +152,17 @@ async function createFirebaseStore(cfg) {
     update: (coll, id, patch) => fs.updateDoc(fs.doc(tripRef, coll, id), patch),
     remove: (coll, id) => fs.deleteDoc(fs.doc(tripRef, coll, id)),
     saveSettings: (patch) => fs.setDoc(tripRef, { settings: patch }, { merge: true }),
-    // 待辦存在旅程文件的 todos 欄位（map），逐項以欄位路徑更新，多人同時編輯也不會互相覆蓋
-    setTodo: (id, obj) => fs.setDoc(tripRef, { todos: { [id]: obj } }, { merge: true }),
-    patchTodo: (id, patch) => fs.updateDoc(tripRef, ...Object.entries(patch).flatMap(([k, v]) => [new fs.FieldPath("todos", id, k), v])),
-    removeTodo: (id) => fs.updateDoc(tripRef, new fs.FieldPath("todos", id), fs.deleteField()),
+    // 待辦（todos）與想玩的密室（rooms）存在旅程文件的 map 欄位，
+    // 逐項以欄位路徑更新，多人同時編輯也不會互相覆蓋
+    setItem: (field, id, obj) => fs.setDoc(tripRef, { [field]: { [id]: obj } }, { merge: true }),
+    patchItem: (field, id, patch) => fs.updateDoc(tripRef, ...Object.entries(patch).flatMap(([k, v]) => [new fs.FieldPath(field, id, k), v])),
+    removeItem: (field, id) => fs.updateDoc(tripRef, new fs.FieldPath(field, id), fs.deleteField()),
   };
 }
 
 /* ───────────────────────── 狀態 ───────────────────────── */
 let store;
-let state = { settings: { ...DEFAULT_SETTINGS }, expenses: [], itinerary: [], todos: [] };
+let state = { settings: { ...DEFAULT_SETTINGS }, expenses: [], itinerary: [], todos: [], rooms: [] };
 let editingExpenseId = null;
 let editingItinId = null;
 let lastDate = TRIP_DAYS[0];
@@ -170,10 +173,13 @@ function normalize(raw) {
   settings.memberIcons = { ...DEFAULT_SETTINGS.memberIcons, ...((raw.settings || {}).memberIcons || {}) };
   settings.rate = Number(settings.rate) > 0 ? Number(settings.rate) : DEFAULT_SETTINGS.rate;
   if (!Array.isArray(settings.members) || !settings.members.length) settings.members = [...DEFAULT_SETTINGS.members];
-  const todos = Object.entries(raw.todos || {})
+  const mapToList = (m) => Object.entries(m || {})
     .filter(([, t]) => t && typeof t === "object")
     .map(([id, t]) => ({ ...t, id }));
-  return { settings, expenses: raw.expenses || [], itinerary: raw.itinerary || [], todos };
+  return {
+    settings, expenses: raw.expenses || [], itinerary: raw.itinerary || [],
+    todos: mapToList(raw.todos), rooms: mapToList(raw.rooms),
+  };
 }
 
 /* ───────────────────────── 計算 ───────────────────────── */
@@ -344,7 +350,7 @@ function bindAuth() {
 /* ───────────────────────── 分頁 ───────────────────────── */
 function showTab() {
   const tab = (location.hash || "#itinerary").slice(1);
-  const valid = ["itinerary", "ledger", "settle"].includes(tab) ? tab : "itinerary";
+  const valid = ["itinerary", "ledger", "settle", "lists"].includes(tab) ? tab : "itinerary";
   $$(".tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === valid));
   $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + valid));
 }
@@ -503,7 +509,7 @@ function bindTodos() {
     const text = f.text.value.trim();
     if (!text) return;
     try {
-      await store.setTodo(uid(), { text, who: f.who.value, done: false, createdAt: Date.now() });
+      await store.setItem("todos", uid(), { text, who: f.who.value, done: false, createdAt: Date.now() });
       f.text.value = "";
       f.text.focus();
     } catch (err) { console.error(err); toast("新增失敗：" + err.message); }
@@ -512,11 +518,11 @@ function bindTodos() {
   list.addEventListener("change", (e) => {
     const id = idOf(e.target);
     if (!id) return;
-    if (e.target.matches("[data-todo-toggle]")) store.patchTodo(id, { done: e.target.checked });
-    else if (e.target.matches("[data-todo-who]")) store.patchTodo(id, { who: e.target.value });
+    if (e.target.matches("[data-todo-toggle]")) store.patchItem("todos", id, { done: e.target.checked });
+    else if (e.target.matches("[data-todo-who]")) store.patchItem("todos", id, { who: e.target.value });
     else if (e.target.matches("[data-todo-text]")) {
       const text = e.target.value.trim();
-      if (text) store.patchTodo(id, { text });
+      if (text) store.patchItem("todos", id, { text });
       else e.target.value = state.todos.find((t) => t.id === id)?.text || "";
     }
   });
@@ -527,15 +533,73 @@ function bindTodos() {
     if (!e.target.closest("[data-todo-del]")) return;
     const id = idOf(e.target);
     const t = state.todos.find((x) => x.id === id);
-    if (t && confirm(`刪除待辦「${t.text}」？`)) store.removeTodo(id);
+    if (t && confirm(`刪除待辦「${t.text}」？`)) store.removeItem("todos", id);
   });
   list.addEventListener("focusout", () => setTimeout(() => todoPending && renderTodos(), 0));
   $("#todoClearDone").addEventListener("click", async () => {
     const done = state.todos.filter((t) => t.done);
     if (!done.length || !confirm(`清除 ${done.length} 項已完成的待辦？`)) return;
-    await Promise.all(done.map((t) => store.removeTodo(t.id)));
+    await Promise.all(done.map((t) => store.removeItem("todos", t.id)));
     toast("已清除");
   });
+}
+
+/* ───────────────────────── 想玩的密室（不需登入） ───────────────────────── */
+let roomPending = false;
+function renderRooms() {
+  const list = $("#roomList");
+  if (list.contains(document.activeElement) && document.activeElement.matches("input")) {
+    roomPending = true;
+    return;
+  }
+  roomPending = false;
+  const rooms = [...state.rooms].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  $("#roomCount").textContent = rooms.length ? `${rooms.length} 間` : "";
+  list.innerHTML = rooms.length ? rooms.map((r) => `
+    <li class="room" data-id="${esc(r.id)}">
+      <div class="room-body">
+        <input type="text" class="room-name" data-room-field="name" value="${esc(r.name)}" maxlength="60" aria-label="密室名稱" />
+        <input type="text" class="room-note" data-room-field="note" value="${esc(r.note || "")}" maxlength="120" placeholder="＋ 備註" aria-label="備註" />
+      </div>
+      <button type="button" class="todo-del" data-room-del title="刪除" aria-label="刪除">✕</button>
+    </li>`).join("") : `<li class="empty">還沒有想玩的密室，輸入名稱加入吧！</li>`;
+}
+
+function bindRooms() {
+  const list = $("#roomList");
+  $("#roomForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const name = f.name.value.trim();
+    if (!name) return;
+    if (state.rooms.some((r) => r.name.trim() === name)) return toast("清單裡已經有這間密室了");
+    try {
+      await store.setItem("rooms", uid(), { name, note: f.note.value.trim(), createdAt: Date.now() });
+      f.reset();
+      f.name.focus();
+    } catch (err) { console.error(err); toast("新增失敗：" + err.message); }
+  });
+  list.addEventListener("change", (e) => {
+    const field = e.target.dataset.roomField;
+    const id = e.target.closest(".room")?.dataset.id;
+    if (!field || !id) return;
+    const value = e.target.value.trim();
+    if (field === "name" && !value) {
+      e.target.value = state.rooms.find((r) => r.id === id)?.name || "";
+      return;
+    }
+    store.patchItem("rooms", id, { [field]: value });
+  });
+  list.addEventListener("keydown", (e) => {
+    if (e.target.matches("[data-room-field]") && e.key === "Enter") e.target.blur();
+  });
+  list.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-room-del]")) return;
+    const id = e.target.closest(".room")?.dataset.id;
+    const r = state.rooms.find((x) => x.id === id);
+    if (r && confirm(`從清單移除「${r.name}」？`)) store.removeItem("rooms", id);
+  });
+  list.addEventListener("focusout", () => setTimeout(() => roomPending && renderRooms(), 0));
 }
 
 /* ───────────────────────── ② 記帳 ───────────────────────── */
@@ -979,6 +1043,7 @@ function bindSettings() {
 function renderAll() {
   renderItinerary();
   renderTodos();
+  renderRooms();
   renderLedgerForm();
   renderExpenseList();
   renderSettle();
@@ -993,6 +1058,7 @@ async function init() {
   bindSettings();
   bindAuth();
   bindTodos();
+  bindRooms();
 
   if (FIREBASE_CONFIG) {
     try {

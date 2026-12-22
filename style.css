@@ -331,20 +331,17 @@ label:has(> input.short) { flex-direction: row; align-items: center; flex-wrap: 
 .empty { color: var(--muted); font-size: .88rem; padding: 1rem; text-align: center; }
 
 /* ───────────── 待辦清單 ───────────── */
-.itin-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; align-items: start; }
-.itin-layout > * { min-width: 0; }
-@media (min-width: 960px) {
-  .itin-layout { grid-template-columns: minmax(0, 1fr) 340px; }
-  .todo-card { position: sticky; top: 1rem; }
+.lists-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; align-items: start; }
+.lists-layout > * { min-width: 0; }
+@media (min-width: 900px) {
+  .lists-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 959px) {
-  .todo-card { order: -1; }
-}
-.todo-card {
+.list-card {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 1rem 1.05rem; box-shadow: var(--shadow-sm);
   background-image: linear-gradient(180deg, var(--brass-soft), #fff 90px);
 }
+.room-card { background-image: linear-gradient(180deg, var(--accent-soft), #fff 90px); }
 .todo-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .todo-count { font-size: .78rem; font-weight: 700; color: var(--brass); white-space: nowrap; }
 .todo-progress { height: 6px; border-radius: 999px; background: var(--line-soft); margin: .6rem 0 .85rem; overflow: hidden; }
@@ -393,6 +390,34 @@ label:has(> input.short) { flex-direction: row; align-items: center; flex-wrap: 
 .todo-list .empty { padding: .9rem .5rem; }
 .todo-foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .6rem; padding-top: .6rem; border-top: 1px dashed var(--line); }
 .todo-foot .hint { margin: 0; font-size: .74rem; }
+
+/* 想玩的密室 */
+.room-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; margin: .85rem 0 .7rem; }
+.room-form input[name="name"] { font-weight: 700; }
+.room-form input[name="note"] { grid-column: 1; font-size: .85rem; padding: .45rem .65rem; }
+.room-form .btn { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
+.room-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; counter-reset: room; }
+.room {
+  counter-increment: room; position: relative;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem;
+  padding: .5rem .45rem .5rem .55rem; border: 1px solid var(--line); border-radius: 14px; background: #fff;
+  transition: border-color .15s, box-shadow .15s;
+}
+.room::before {
+  content: counter(room); display: grid; place-items: center;
+  width: 1.75rem; height: 1.75rem; border-radius: 9px; font-family: var(--font-serif); font-weight: 900; font-size: .85rem;
+  color: var(--brass-hi); background: linear-gradient(135deg, var(--night-900), var(--indigo));
+}
+.room:hover { border-color: #d6d3e4; box-shadow: var(--shadow-md); }
+.room-body { display: grid; min-width: 0; }
+.room-name, .room-note { border: 1px solid transparent; background: transparent; border-radius: 8px; padding: .15rem .35rem; }
+.room-name { font-weight: 700; font-size: .95rem; }
+.room-note { font-size: .8rem; color: var(--muted); }
+.room-note::placeholder { color: #b8b6c8; }
+.room-name:hover, .room-note:hover { border-color: var(--line); }
+.room-name:focus, .room-note:focus { background: #fff; }
+.room:hover .todo-del { opacity: 1; }
+.room-list .empty { padding: .9rem .5rem; }
 
 /* ───────────── ② 記帳 ───────────── */
 .list-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .8rem; }
@@ -512,7 +537,7 @@ dialog::backdrop { background: rgba(15, 17, 36, .55); backdrop-filter: blur(4px)
   .crew { min-width: 0; max-width: none; width: 100%; }
   .tabs-top { display: none; }
   .tabs-bottom {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem;
     position: fixed; left: .7rem; right: .7rem; bottom: .7rem; z-index: 40;
     padding: .35rem; border-radius: 20px;
     background: rgba(22, 25, 53, .92); backdrop-filter: blur(12px);
