@@ -29,7 +29,10 @@
         <div class="crew">
           <div class="crew-head">
             <span>同行夥伴</span>
-            <button id="openSettings" class="icon-btn" title="成員與匯率設定" aria-label="設定">⚙</button>
+            <span class="crew-actions">
+              <button id="authBtn" class="auth-btn" type="button">🔒 登入編輯</button>
+              <button id="openSettings" class="icon-btn" title="成員與匯率設定" aria-label="設定">⚙</button>
+            </span>
           </div>
           <p id="memberCount" class="crew-list"></p>
         </div>
@@ -173,6 +176,7 @@
   <dialog id="settingsDialog">
     <div class="dialog-body">
       <h3>設定</h3>
+      <p id="settingsLockNote" class="lock-note">🔒 修改／移除現有成員、icon 與匯率需先<button type="button" class="link-btn" data-login>登入</button>；新增成員不需登入。</p>
       <h4>成員</h4>
       <ul id="memberList" class="member-list"></ul>
       <form id="addMemberForm" class="inline-form">
@@ -191,6 +195,21 @@
       <p class="hint" id="modeInfo"></p>
       <div class="form-actions"><span class="spacer"></span><button class="btn primary" data-close>完成</button></div>
     </div>
+  </dialog>
+
+  <!-- 管理員登入 -->
+  <dialog id="loginDialog">
+    <form id="loginForm" class="dialog-body" autocomplete="off">
+      <h3>管理員登入</h3>
+      <p class="hint">登入後才能<b>編輯或刪除</b>資料；新增資料不需登入。</p>
+      <label>密碼<input type="password" name="password" required autocomplete="current-password" /></label>
+      <p id="loginError" class="login-error" hidden>密碼錯誤，請再試一次</p>
+      <div class="form-actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>取消</button>
+        <button type="submit" class="btn primary">登入</button>
+      </div>
+    </form>
   </dialog>
 
   <div id="toast" class="toast" hidden></div>

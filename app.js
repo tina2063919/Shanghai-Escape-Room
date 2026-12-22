@@ -15,6 +15,9 @@ const METHODS = ["現金", "信用卡", "支付寶", "微信支付", "銀行轉�
 const REPAY = "還款轉帳";
 const SYMBOL = { CNY: "¥", TWD: "NT$" };
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+// 管理員密碼的 SHA-256（只有登入後才能編輯／刪除；新增不需登入）
+const ADMIN_HASH = "577fba0b80d791636e583ebc868cf72baf53b9c32e18d501355f2a4fca8820cd";
+const ADMIN_KEY = "sh-escape:admin";
 const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 
 /* ───────────────────────── 工具 ───────────────────────── */
@@ -262,6 +265,70 @@ function minTransfers(net) {
   return out;
 }
 
+/* ───────────────────────── 管理員登入 ───────────────────────── */
+let isAdmin = localStorage.getItem(ADMIN_KEY) === ADMIN_HASH;
+let pendingAdminAction = null;
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// 需要管理員權限的動作：已登入就直接執行，否則先跳出登入視窗，成功後再執行
+function requireAdmin(action) {
+  if (isAdmin) return action();
+  pendingAdminAction = action;
+  const dlg = $("#loginDialog");
+  $("#loginForm").reset();
+  $("#loginError").hidden = true;
+  dlg.showModal();
+}
+
+function setAdmin(on) {
+  isAdmin = on;
+  if (on) localStorage.setItem(ADMIN_KEY, ADMIN_HASH);
+  else localStorage.removeItem(ADMIN_KEY);
+  renderAuth();
+  if (store) renderAll();
+}
+
+function renderAuth() {
+  document.body.classList.toggle("is-admin", isAdmin);
+  const btn = $("#authBtn");
+  btn.textContent = isAdmin ? "🔓 管理員 · 登出" : "🔒 登入編輯";
+  btn.title = isAdmin ? "登出管理員" : "登入後才能編輯或刪除資料";
+  $("#settingsLockNote").hidden = isAdmin;
+}
+
+function bindAuth() {
+  renderAuth();
+  $("#authBtn").addEventListener("click", () => {
+    if (!isAdmin) return requireAdmin(() => toast("已登入，可以編輯與刪除"));
+    if (!confirm("登出管理員？登出後只能新增資料。")) return;
+    if (editingExpenseId) resetExpenseForm();
+    setAdmin(false);
+    toast("已登出");
+  });
+  $("#settingsDialog").addEventListener("click", (e) => {
+    if (e.target.closest("[data-login]")) requireAdmin(() => toast("已登入，可以編輯與刪除"));
+  });
+  $("#loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const ok = (await sha256(e.target.password.value.trim())) === ADMIN_HASH;
+    if (!ok) {
+      $("#loginError").hidden = false;
+      e.target.password.select();
+      return;
+    }
+    $("#loginDialog").close();
+    setAdmin(true);
+    const action = pendingAdminAction;
+    pendingAdminAction = null;
+    if (action) action();
+  });
+  $("#loginDialog").addEventListener("close", () => (pendingAdminAction = null));
+}
+
 /* ───────────────────────── 分頁 ───────────────────────── */
 function showTab() {
   const tab = (location.hash || "#itinerary").slice(1);
@@ -294,7 +361,7 @@ function renderItinerary() {
         <div class="day-head">
           <span class="day-num">${idx >= 0 ? "Day " + (idx + 1) : "其他"}</span>
           <span class="day-date">${dayLabel(date)}</span>
-          <input class="day-title" data-date="${esc(date)}" value="${esc(s.dayTitles[date] || "")}" placeholder="點此輸入當日主題" maxlength="40" />
+          <input class="day-title" data-date="${esc(date)}" value="${esc(s.dayTitles[date] || "")}" placeholder="${isAdmin ? "點此輸入當日主題" : "（登入後可設定當日主題）"}" maxlength="40" ${isAdmin ? "" : "readonly"} />
         </div>
         <ul class="itin-items">
           ${items.length ? items.map((i) => `
@@ -336,15 +403,23 @@ function bindItinerary() {
     if (add) return openItinDialog(add.dataset.addItin);
     if (e.target.closest("a")) return;
     const li = e.target.closest(".itin-item");
-    if (li) openItinDialog(null, state.itinerary.find((i) => i.id === li.dataset.id));
+    if (li) requireAdmin(() => openItinDialog(null, state.itinerary.find((i) => i.id === li.dataset.id)));
+  });
+  // 未登入時點當日主題 → 先登入，登入後自動聚焦該欄位
+  root.addEventListener("mousedown", (e) => {
+    const t = e.target.closest(".day-title");
+    if (!t || isAdmin) return;
+    e.preventDefault();
+    const date = t.dataset.date;
+    requireAdmin(() => $(`.day-title[data-date="${CSS.escape(date)}"]`)?.focus());
   });
   root.addEventListener("keydown", (e) => {
     const li = e.target.closest(".itin-item");
-    if (li && e.key === "Enter") openItinDialog(null, state.itinerary.find((i) => i.id === li.dataset.id));
+    if (li && e.key === "Enter") requireAdmin(() => openItinDialog(null, state.itinerary.find((i) => i.id === li.dataset.id)));
     if (e.target.matches(".day-title") && e.key === "Enter") e.target.blur();
   });
   root.addEventListener("change", (e) => {
-    if (e.target.matches(".day-title")) {
+    if (e.target.matches(".day-title") && isAdmin) {
       store.saveSettings({ dayTitles: { [e.target.dataset.date]: e.target.value.trim() } });
     }
   });
@@ -362,6 +437,7 @@ function bindItinerary() {
       note: f.note.value.trim(),
     };
     if (!obj.title) return;
+    if (editingItinId && !isAdmin) return requireAdmin(() => f.requestSubmit());
     $("#itinDialog").close();
     try {
       if (editingItinId) await store.update("itinerary", editingItinId, obj);
@@ -370,7 +446,9 @@ function bindItinerary() {
     } catch (err) { console.error(err); toast("儲存失敗：" + err.message); }
   });
   $("#itinDelete").addEventListener("click", async () => {
-    if (!editingItinId || !confirm("確定刪除這個行程？")) return;
+    if (!editingItinId) return;
+    if (!isAdmin) return requireAdmin(() => $("#itinDelete").click());
+    if (!confirm("確定刪除這個行程？")) return;
     $("#itinDialog").close();
     await store.remove("itinerary", editingItinId);
     toast("已刪除");
@@ -532,6 +610,7 @@ function bindLedger() {
     lastDate = obj.date;
     try {
       if (editingExpenseId) {
+        if (!isAdmin) { resetExpenseForm(); return toast("請先登入才能修改帳目"); }
         await store.update("expenses", editingExpenseId, obj);
         toast("已更新");
       } else {
@@ -546,14 +625,16 @@ function bindLedger() {
   $("#filterPerson").addEventListener("change", renderExpenseList);
   $("#expenseList").addEventListener("click", async (e) => {
     const ed = e.target.closest("[data-edit]");
-    if (ed) return startEditExpense(ed.dataset.edit);
+    if (ed) return requireAdmin(() => startEditExpense(ed.dataset.edit));
     const del = e.target.closest("[data-del]");
     if (del) {
-      const item = state.expenses.find((x) => x.id === del.dataset.del);
-      if (!item || !confirm(`確定刪除「${item.name}」？`)) return;
-      await store.remove("expenses", item.id);
-      if (editingExpenseId === item.id) resetExpenseForm();
-      toast("已刪除");
+      requireAdmin(async () => {
+        const item = state.expenses.find((x) => x.id === del.dataset.del);
+        if (!item || !confirm(`確定刪除「${item.name}」？`)) return;
+        await store.remove("expenses", item.id);
+        if (editingExpenseId === item.id) resetExpenseForm();
+        toast("已刪除");
+      });
     }
   });
 }
@@ -700,9 +781,12 @@ function bindSettle() {
   });
   $("#repayList").addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-unsettle]");
-    if (!btn || !confirm("撤銷這筆轉帳紀錄？")) return;
-    await store.remove("expenses", btn.dataset.unsettle);
-    toast("已撤銷");
+    if (!btn) return;
+    requireAdmin(async () => {
+      if (!confirm("撤銷這筆轉帳紀錄？")) return;
+      await store.remove("expenses", btn.dataset.unsettle);
+      toast("已撤銷");
+    });
   });
   $("#copySettle").addEventListener("click", async () => {
     const text = settleText();
@@ -725,12 +809,14 @@ function renderSettings() {
   if (!list.contains(document.activeElement)) {
     list.innerHTML = s.members.map((m, i) => `
       <li>
-        <input class="icon-input" value="${esc(memberIcon(m))}" data-icon="${i}" maxlength="8" placeholder="🙂" aria-label="${esc(m)} 的 icon" title="輸入一個 emoji 當作 icon" />
-        <input value="${esc(m)}" data-rename="${i}" maxlength="20" aria-label="成員名稱" />
-        <button class="btn small danger" data-remove="${i}" ${isUsed(m) ? "disabled title='已有帳目使用，無法移除'" : ""}>移除</button>
+        <input class="icon-input" ${isAdmin ? "" : "disabled"} value="${esc(memberIcon(m))}" data-icon="${i}" maxlength="8" placeholder="🙂" aria-label="${esc(m)} 的 icon" title="輸入一個 emoji 當作 icon" />
+        <input value="${esc(m)}" data-rename="${i}" maxlength="20" aria-label="成員名稱" ${isAdmin ? "" : "disabled"} />
+        <button class="btn small danger" data-remove="${i}" ${!isAdmin ? "disabled title='登入後才能移除'" : isUsed(m) ? "disabled title='已有帳目使用，無法移除'" : ""}>移除</button>
       </li>`).join("");
   }
   if (document.activeElement !== $("#rateInput")) $("#rateInput").value = s.rate;
+  $("#rateInput").disabled = !isAdmin;
+  $("#baseCurrency").disabled = !isAdmin;
   $("#baseCurrency").value = s.baseCurrency;
   $("#modeInfo").textContent = store.mode === "cloud"
     ? `已連線 Firebase（旅程 ID：${TRIP_ID}），所有人看到同一份資料。`
@@ -758,7 +844,7 @@ function bindSettings() {
 
   $("#memberList").addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-remove]");
-    if (!btn) return;
+    if (!btn || !isAdmin) return;
     const name = state.settings.members[Number(btn.dataset.remove)];
     if (state.settings.members.length <= 1) return toast("至少需要一位成員");
     if (isUsed(name)) return toast("已有帳目使用此成員，無法移除");
@@ -767,6 +853,7 @@ function bindSettings() {
   });
 
   $("#memberList").addEventListener("change", async (e) => {
+    if (!isAdmin) return renderSettings();
     const iconInput = e.target.closest("[data-icon]");
     if (iconInput) {
       const name = state.settings.members[Number(iconInput.dataset.icon)];
@@ -796,10 +883,13 @@ function bindSettings() {
 
   $("#rateInput").addEventListener("change", (e) => {
     const r = Number(e.target.value);
-    if (r > 0) store.saveSettings({ rate: r });
+    if (r > 0 && isAdmin) store.saveSettings({ rate: r });
     else e.target.value = state.settings.rate;
   });
-  $("#baseCurrency").addEventListener("change", (e) => store.saveSettings({ baseCurrency: e.target.value }));
+  $("#baseCurrency").addEventListener("change", (e) => {
+    if (isAdmin) store.saveSettings({ baseCurrency: e.target.value });
+    else e.target.value = state.settings.baseCurrency;
+  });
 }
 
 /* ───────────────────────── 啟動 ───────────────────────── */
@@ -817,6 +907,7 @@ async function init() {
   bindLedger();
   bindSettle();
   bindSettings();
+  bindAuth();
 
   if (FIREBASE_CONFIG) {
     try {

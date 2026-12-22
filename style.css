@@ -143,6 +143,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .crew-chip.c4 { --chip: #7a58b8; } .crew-chip.c5 { --chip: #3f84b5; }
 .crew-chip.c6 { --chip: #8c8a3c; } .crew-chip.c7 { --chip: #c0603c; }
 .crew-count { font-size: .72rem; color: rgba(222, 218, 248, .6); margin-left: .2rem; }
+.crew-actions { display: inline-flex; align-items: center; gap: .4rem; }
+.auth-btn {
+  height: 2rem; padding: 0 .75rem; border-radius: 10px; cursor: pointer; white-space: nowrap;
+  font-size: .75rem; font-weight: 700; letter-spacing: .02em;
+  color: var(--brass-hi); background: rgba(255, 255, 255, .08); border: 1px solid rgba(230, 194, 125, .35);
+  transition: background .2s, color .2s;
+}
+.auth-btn:hover { background: rgba(230, 194, 125, .18); }
+body.is-admin .auth-btn { color: var(--night-950); background: linear-gradient(135deg, var(--brass-hi), var(--brass)); border-color: transparent; }
 .icon-btn {
   display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 10px; cursor: pointer;
   font-size: 1rem; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18);
@@ -385,6 +394,21 @@ details.daycard[open] summary { background: #f8f7fc; border-bottom: 1px solid va
 details.daycard summary .total { margin-left: auto; font-weight: 900; color: var(--indigo); }
 details.daycard .inner { padding: .6rem .9rem .9rem; }
 .cat-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .2rem 0 .6rem; }
+
+/* ───────────── 管理員鎖 ───────────── */
+body:not(.is-admin) [data-edit]::before,
+body:not(.is-admin) [data-del]::before,
+body:not(.is-admin) [data-unsettle]::before { content: "🔒 "; font-size: .85em; }
+body:not(.is-admin) .day-title { cursor: pointer; }
+.lock-note {
+  margin: 0; padding: .55rem .75rem; border-radius: var(--radius-sm); font-size: .82rem;
+  background: var(--brass-soft); border: 1px solid var(--brass-line); color: #6a4b16;
+}
+.lock-note[hidden] { display: none; }
+.login-error { margin: -.3rem 0 0; color: var(--neg); font-size: .85rem; font-weight: 600; }
+.login-error[hidden] { display: none; }
+#loginForm input[type="password"] { text-align: center; letter-spacing: .3em; font-size: 1.1rem; }
+input:disabled, select:disabled { background: var(--line-soft); color: var(--muted); cursor: not-allowed; }
 
 /* ───────────── 對話框 ───────────── */
 dialog {
