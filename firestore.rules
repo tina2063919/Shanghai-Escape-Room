@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 只開放這個旅程的資料；其他路徑一律拒絕。
+    // 若改了 firebase-config.js 的 TRIP_ID，這裡也要一起改。
+    match /trips/{tripId} {
+      allow read, write: if tripId == 'shanghai-escape-2027';
+
+      match /{coll}/{docId} {
+        allow read, delete: if tripId == 'shanghai-escape-2027'
+                            && coll in ['expenses', 'itinerary'];
+        allow create, update: if tripId == 'shanghai-escape-2027'
+                              && coll in ['expenses', 'itinerary']
+                              && request.resource.data.size() < 30;
+      }
+    }
+  }
+}

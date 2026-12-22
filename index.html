@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>上海密室遊 2027 · 行程與分帳</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>上海密室遊</h1>
+      <p class="sub">2027/04/03（六）– 04/07（三）· <span id="memberCount"></span></p>
+    </div>
+    <div class="topbar-actions">
+      <span id="syncStatus" class="badge">連線中…</span>
+      <button id="openSettings" class="icon-btn" title="成員與匯率設定" aria-label="設定">⚙</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <a href="#itinerary" data-tab="itinerary" role="tab">① 行程</a>
+    <a href="#ledger" data-tab="ledger" role="tab">② 記帳</a>
+    <a href="#settle" data-tab="settle" role="tab">③ 結算</a>
+  </nav>
+
+  <div id="localBanner" class="banner" hidden>
+    目前為<b>本機模式</b>：資料只存在這台裝置的瀏覽器。要讓大家一起即時編輯，請依 README 設定 Firebase。
+  </div>
+
+  <main>
+    <!-- ① 行程 -->
+    <section id="tab-itinerary" class="tab-panel">
+      <div class="panel-head">
+        <h2>行程規劃</h2>
+        <p class="hint">點「＋ 新增」加入行程；點行程可編輯。每天標題可直接修改。</p>
+      </div>
+      <div id="itineraryDays" class="days"></div>
+    </section>
+
+    <!-- ② 記帳 -->
+    <section id="tab-ledger" class="tab-panel">
+      <div class="panel-head">
+        <h2>記帳（誰先墊錢）</h2>
+      </div>
+
+      <form id="expenseForm" class="card form-grid" autocomplete="off">
+        <h3 id="formTitle" class="span-all">新增一筆</h3>
+        <label>日期<input type="date" name="date" required /></label>
+        <label>消費類別<select name="category" required></select></label>
+        <label>墊付人<select name="payer" required></select></label>
+        <label>付款方式<select name="method" required></select></label>
+        <label class="span-2">項目名稱<input type="text" name="name" placeholder="例：密室《XXX》門票" required maxlength="80" /></label>
+        <label>金額
+          <span class="amount-row">
+            <input type="number" name="amount" min="0.01" step="0.01" inputmode="decimal" placeholder="0" required />
+            <select name="currency">
+              <option value="CNY">人民幣 ¥</option>
+              <option value="TWD">台幣 NT$</option>
+            </select>
+          </span>
+        </label>
+        <fieldset class="span-all split-field">
+          <legend>分攤對象（平均分攤）
+            <button type="button" class="link-btn" data-split="all">全選</button>
+            <button type="button" class="link-btn" data-split="none">全不選</button>
+          </legend>
+          <div id="splitBoxes" class="chips"></div>
+          <p id="splitPreview" class="hint"></p>
+        </fieldset>
+        <label class="span-all">備註（選填）<input type="text" name="note" maxlength="120" /></label>
+        <div class="span-all form-actions">
+          <button type="submit" id="submitBtn" class="btn primary">新增</button>
+          <button type="button" id="cancelEdit" class="btn" hidden>取消編輯</button>
+        </div>
+      </form>
+
+      <div class="card">
+        <div class="list-head">
+          <h3>帳目列表 <span id="ledgerSummary" class="muted"></span></h3>
+          <div class="filters">
+            <select id="filterDate"><option value="">全部日期</option></select>
+            <select id="filterPerson"><option value="">全部人</option></select>
+          </div>
+        </div>
+        <div id="expenseList" class="expense-list"></div>
+      </div>
+    </section>
+
+    <!-- ③ 結算 -->
+    <section id="tab-settle" class="tab-panel">
+      <div class="panel-head">
+        <h2>結算分錢</h2>
+        <p class="hint" id="settleCurrencyHint"></p>
+      </div>
+
+      <div class="card">
+        <div class="list-head">
+          <h3>最終轉帳建議 <span class="muted">（最少轉帳次數）</span></h3>
+          <button id="copySettle" class="btn small">複製結算文字</button>
+        </div>
+        <div id="transferList"></div>
+      </div>
+
+      <div class="card">
+        <h3>每人收支</h3>
+        <div class="table-wrap"><table id="balanceTable" class="table"></table></div>
+      </div>
+
+      <div class="card">
+        <h3>每日每人分攤總覽</h3>
+        <div class="table-wrap"><table id="dailyMatrix" class="table"></table></div>
+      </div>
+
+      <div class="card">
+        <h3>每日記帳明細</h3>
+        <div id="dailyDetail"></div>
+      </div>
+
+      <div class="card" id="repayCard" hidden>
+        <h3>已轉帳紀錄</h3>
+        <div id="repayList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 行程編輯 -->
+  <dialog id="itinDialog">
+    <form id="itinForm" method="dialog" class="dialog-body">
+      <h3 id="itinDialogTitle">新增行程</h3>
+      <label>日期<select name="date"></select></label>
+      <label>時間<input type="time" name="time" /></label>
+      <label>名稱<input type="text" name="title" required maxlength="80" placeholder="例：密室《XXX》" /></label>
+      <label>地點<input type="text" name="place" maxlength="120" /></label>
+      <label>連結（選填）<input type="url" name="link" placeholder="https://" /></label>
+      <label>備註<textarea name="note" rows="3" maxlength="500"></textarea></label>
+      <div class="form-actions">
+        <button type="button" id="itinDelete" class="btn danger" hidden>刪除</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>取消</button>
+        <button type="submit" class="btn primary">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 設定 -->
+  <dialog id="settingsDialog">
+    <div class="dialog-body">
+      <h3>設定</h3>
+      <h4>成員</h4>
+      <ul id="memberList" class="member-list"></ul>
+      <form id="addMemberForm" class="inline-form">
+        <input type="text" name="name" placeholder="新成員名字" maxlength="20" required />
+        <button class="btn small" type="submit">新增成員</button>
+      </form>
+      <h4>匯率與結算幣別</h4>
+      <label>1 人民幣 = <input type="number" id="rateInput" min="0.01" step="0.01" class="short" /> 台幣</label>
+      <label>結算幣別
+        <select id="baseCurrency">
+          <option value="CNY">人民幣 ¥</option>
+          <option value="TWD">台幣 NT$</option>
+        </select>
+      </label>
+      <p class="hint" id="modeInfo"></p>
+      <div class="form-actions"><span class="spacer"></span><button class="btn primary" data-close>完成</button></div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
