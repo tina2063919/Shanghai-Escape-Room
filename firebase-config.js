@@ -10,17 +10,16 @@
 //      真正的存取控制在 firestore.rules。
 // ─────────────────────────────────────────────────────────────
 
-export const FIREBASE_CONFIG = null;
-/* 範例：
 export const FIREBASE_CONFIG = {
-  apiKey: "AIza...",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  storageBucket: "your-project.appspot.com",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abcdef",
+  apiKey: "AIzaSyAD8cYzAAUrwQZVCcxJJy35h69hoFUqIps",
+  authDomain: "escaperoom-86c3c.firebaseapp.com",
+  databaseURL: "https://escaperoom-86c3c-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "escaperoom-86c3c",
+  storageBucket: "escaperoom-86c3c.firebasestorage.app",
+  messagingSenderId: "950376813437",
+  appId: "1:950376813437:web:7f5497d08ff484cb13b214",
+  measurementId: "G-E6KLZYGVK4",
 };
-*/
 
 // 旅程 ID：同一個 ID 的人會看到同一份資料。如要另開一個旅程，改這個值即可
 // （記得 firestore.rules 裡的 ID 也要一起改）。
