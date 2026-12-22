@@ -15,26 +15,6 @@
 - 人民幣與台幣混記，依設定的匯率換算成結算幣別
 - 金額以「分」計算，平均分攤的零頭會分給前面的人，總和不會差一分錢
 
-## 一、啟用多人同步（Firebase，免費）
-
-還沒設定前，網站會是「本機模式」：資料只存在自己的瀏覽器。
-
-1. 到 [Firebase Console](https://console.firebase.google.com) → **新增專案**（Google Analytics 可關閉）
-2. 左側 **Build → Firestore Database → 建立資料庫**，地區選 `asia-east1`（台灣），先選「正式版模式」
-3. Firestore 的 **規則（Rules）** 分頁，把本倉庫 [`firestore.rules`](firestore.rules) 的內容整個貼上並發布
-4. 專案總覽旁的 ⚙ **專案設定 → 一般 → 你的應用程式 → 新增網頁應用程式 `</>`**，複製 `firebaseConfig`
-5. 打開 [`firebase-config.js`](firebase-config.js)，把 `FIREBASE_CONFIG = null` 換成剛剛的設定物件，commit 推上來
-
-> Firebase 的網頁設定值不是密碼，放在公開倉庫是正常做法。
-> 注意：知道網址的人都能看到並編輯資料，請只把網址分享給旅伴。
-
-## 二、發布網站（GitHub Pages）
-
-倉庫 **Settings → Pages → Build and deployment**
-Source 選 `Deploy from a branch`，Branch 選 `main`、資料夾 `/ (root)` → Save。
-
-約一分鐘後網址為：
-**https://tina2063919.github.io/Shanghai-Escape-Room/**
 
 ## 結算怎麼算的
 
@@ -53,4 +33,3 @@ firebase-config.js  Firebase 設定（需自行填入）
 firestore.rules     Firestore 安全規則
 ```
 
-純靜態網站，不需要安裝或建置。本機預覽：`python -m http.server` 後開 http://localhost:8000
