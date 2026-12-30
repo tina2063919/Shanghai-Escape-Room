@@ -324,7 +324,14 @@ label:has(> input.short) { flex-direction: row; align-items: center; flex-wrap: 
 .itin-item:hover::after { background: var(--brass); }
 .itin-item > *:not(.itin-time) { padding-left: .6rem; }
 .itin-time { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--indigo); }
+.itin-time small { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); }
 .itin-title { font-weight: 700; }
+.itin-people { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .3rem; font-size: .8rem; }
+.itin-count { font-weight: 700; color: var(--jade); margin-right: .15rem; }
+.itin-count.off { color: var(--vermilion); }
+.itin-person { padding: .1rem .55rem; border-radius: 999px; background: var(--accent-soft); color: var(--indigo); font-weight: 600; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; align-items: end; }
+#itinPeopleCount.over { color: var(--vermilion); font-weight: 700; }
 .itin-meta { font-size: .84rem; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
 .itin-meta a { color: var(--indigo); font-weight: 600; }
 .day-foot { padding: .6rem 1.1rem .9rem; border-top: 1px solid var(--line-soft); background: #fbfbfd; }
