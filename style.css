@@ -274,7 +274,6 @@ legend { font-size: .8rem; font-weight: 700; color: var(--muted); padding: 0 .4r
   background: linear-gradient(135deg, var(--indigo), var(--indigo-2));
   box-shadow: 0 3px 10px -3px rgba(52, 58, 122, .55);
 }
-.chip-check input:checked + span::before { content: "✓ "; }
 .chip-check input:focus-visible + span { outline: 2px solid var(--brass); outline-offset: 2px; }
 .inline-form { display: flex; gap: .5rem; }
 .inline-form input { flex: 1; }
