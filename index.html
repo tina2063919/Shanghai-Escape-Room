@@ -9,25 +9,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
   <!-- 更新 CSS/JS 後請把本檔所有的 ?v= 一起改成新的值，避免瀏覽器使用舊快取 -->
-  <link rel="stylesheet" href="style.css?v=20261230-2" />
+  <link rel="stylesheet" href="style.css?v=20261230-3" />
   <!-- 讓 js/ 內的模組也帶版本參數；新增檔案時在這裡加一行 -->
   <script type="importmap">
   {
     "imports": {
-      "./firebase-config.js": "./firebase-config.js?v=20261230-2",
-      "./js/constants.js": "./js/constants.js?v=20261230-2",
-      "./js/utils.js": "./js/utils.js?v=20261230-2",
-      "./js/store.js": "./js/store.js?v=20261230-2",
-      "./js/state.js": "./js/state.js?v=20261230-2",
-      "./js/members.js": "./js/members.js?v=20261230-2",
-      "./js/calc.js": "./js/calc.js?v=20261230-2",
-      "./js/auth.js": "./js/auth.js?v=20261230-2",
-      "./js/itinerary.js": "./js/itinerary.js?v=20261230-2",
-      "./js/todos.js": "./js/todos.js?v=20261230-2",
-      "./js/rooms.js": "./js/rooms.js?v=20261230-2",
-      "./js/ledger.js": "./js/ledger.js?v=20261230-2",
-      "./js/settle.js": "./js/settle.js?v=20261230-2",
-      "./js/settings.js": "./js/settings.js?v=20261230-2"
+      "./firebase-config.js": "./firebase-config.js?v=20261230-3",
+      "./js/constants.js": "./js/constants.js?v=20261230-3",
+      "./js/utils.js": "./js/utils.js?v=20261230-3",
+      "./js/store.js": "./js/store.js?v=20261230-3",
+      "./js/state.js": "./js/state.js?v=20261230-3",
+      "./js/members.js": "./js/members.js?v=20261230-3",
+      "./js/calc.js": "./js/calc.js?v=20261230-3",
+      "./js/auth.js": "./js/auth.js?v=20261230-3",
+      "./js/polls.js": "./js/polls.js?v=20261230-3",
+      "./js/itinerary.js": "./js/itinerary.js?v=20261230-3",
+      "./js/todos.js": "./js/todos.js?v=20261230-3",
+      "./js/rooms.js": "./js/rooms.js?v=20261230-3",
+      "./js/ledger.js": "./js/ledger.js?v=20261230-3",
+      "./js/settle.js": "./js/settle.js?v=20261230-3",
+      "./js/settings.js": "./js/settings.js?v=20261230-3"
     }
   }
   </script>
@@ -61,6 +62,7 @@
       </div>
 
       <nav class="tabs tabs-top" role="tablist">
+        <a href="#polls" data-tab="polls" role="tab"><span class="tab-ico">🗳️</span>投票</a>
         <a href="#itinerary" data-tab="itinerary" role="tab"><span class="tab-ico">🗺️</span>行程規劃</a>
         <a href="#ledger" data-tab="ledger" role="tab"><span class="tab-ico">🧾</span>記帳</a>
         <a href="#settle" data-tab="settle" role="tab"><span class="tab-ico">⚖️</span>結算分錢</a>
@@ -71,6 +73,7 @@
 
   <!-- 手機版底部導覽 -->
   <nav class="tabs tabs-bottom" aria-label="分頁">
+    <a href="#polls" data-tab="polls"><span class="tab-ico">🗳️</span>投票</a>
     <a href="#itinerary" data-tab="itinerary"><span class="tab-ico">🗺️</span>行程</a>
     <a href="#ledger" data-tab="ledger"><span class="tab-ico">🧾</span>記帳</a>
     <a href="#settle" data-tab="settle"><span class="tab-ico">⚖️</span>結算</a>
@@ -82,6 +85,36 @@
   </div>
 
   <main>
+    <!-- 投票（不需登入即可發起與投票） -->
+    <section id="tab-polls" class="tab-panel">
+      <div class="panel-head">
+        <h2><span class="h-ico">🗳️</span>投票</h2>
+        <p class="hint">所有人都能發起投票，不需登入。點選項投票，再點一次取消。</p>
+      </div>
+
+      <div id="pollMeCard" class="card">
+        <h3>我是誰</h3>
+        <div id="pollMe" class="chips" role="radiogroup" aria-label="我是誰"></div>
+        <p id="pollMeHint" class="hint"></p>
+      </div>
+
+      <details id="pollCreate" class="card poll-create">
+        <summary>＋ 發起投票</summary>
+        <form id="pollForm" class="poll-form" autocomplete="off">
+          <label>投票主題<input type="text" name="question" placeholder="例：4/4 晚餐吃什麼？" maxlength="80" required /></label>
+          <div>
+            <span class="poll-form-label">選項（至少兩個）</span>
+            <div id="pollOptionInputs"></div>
+            <button type="button" id="pollAddOption" class="link-btn">＋ 增加選項</button>
+          </div>
+          <label class="poll-multi"><input type="checkbox" name="multi" />可以複選</label>
+          <div class="form-actions"><button type="submit" class="btn primary">發起投票</button></div>
+        </form>
+      </details>
+
+      <div id="pollList"></div>
+    </section>
+
     <!-- ① 行程 -->
     <section id="tab-itinerary" class="tab-panel">
       <div class="panel-head">
@@ -294,6 +327,6 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script type="module" src="app.js?v=20261230-2"></script>
+  <script type="module" src="app.js?v=20261230-3"></script>
 </body>
 </html>

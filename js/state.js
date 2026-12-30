@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from "./constants.js";
 
 // 其他檔案 import 後可直接讀取最新值；要換掉整個物件只能透過 setStore / setState
 export let store;
-export let state = { settings: { ...DEFAULT_SETTINGS }, expenses: [], itinerary: [], todos: [], rooms: [] };
+export let state = { settings: { ...DEFAULT_SETTINGS }, expenses: [], itinerary: [], todos: [], rooms: [], polls: [] };
 
 function normalize(raw) {
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
@@ -17,6 +17,8 @@ function normalize(raw) {
   return {
     settings, expenses: raw.expenses || [], itinerary: raw.itinerary || [],
     todos: mapToList(raw.todos), rooms: mapToList(raw.rooms),
+    // 刪除的同時有人投票，可能留下只有票數的殘骸，略過不顯示
+    polls: mapToList(raw.polls).filter((p) => p.question && Array.isArray(p.options)),
   };
 }
 

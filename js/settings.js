@@ -4,6 +4,7 @@ import { $, $$, esc, toast } from "./utils.js";
 import { store, state } from "./state.js";
 import { memberIcon, memberLabel } from "./members.js";
 import { isAdmin } from "./auth.js";
+import { syncPollMember } from "./polls.js";
 
 function isUsed(name) {
   return state.expenses.some((e) => e.payer === name || (e.splitWith || []).includes(name));
@@ -61,6 +62,7 @@ export function bindSettings() {
     const joined = state.itinerary.filter((i) => (i.participants || []).includes(name));
     await store.saveSettings({ members: state.settings.members.filter((m) => m !== name) });
     await Promise.all(joined.map((i) => store.update("itinerary", i.id, { participants: i.participants.filter((p) => p !== name) })));
+    await syncPollMember(name, "");
   });
 
   $("#memberList").addEventListener("change", async (e) => {
@@ -78,7 +80,7 @@ export function bindSettings() {
     const newName = input.value.trim();
     if (!newName || newName === oldName) { input.value = oldName; return; }
     if (state.settings.members.includes(newName)) { toast("已有同名成員"); input.value = oldName; return; }
-    if (!confirm(`把「${oldName}」改名為「${newName}」？所有相關帳目與行程會一起更新。`)) { input.value = oldName; return; }
+    if (!confirm(`把「${oldName}」改名為「${newName}」？所有相關帳目、行程與投票會一起更新。`)) { input.value = oldName; return; }
     const affected = state.expenses.filter((x) => x.payer === oldName || (x.splitWith || []).includes(oldName));
     const joined = state.itinerary.filter((i) => (i.participants || []).includes(oldName));
     await store.saveSettings({
@@ -92,6 +94,7 @@ export function bindSettings() {
     await Promise.all(joined.map((i) => store.update("itinerary", i.id, {
       participants: i.participants.map((p) => (p === oldName ? newName : p)),
     })));
+    await syncPollMember(oldName, newName);
     input.blur();
     toast("已改名");
   });

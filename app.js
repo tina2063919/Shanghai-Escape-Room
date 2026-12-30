@@ -4,6 +4,7 @@ import { $, $$, setStatus } from "./js/utils.js";
 import { createLocalStore, createFirebaseStore } from "./js/store.js";
 import { store, setStore, setState } from "./js/state.js";
 import { bindAuth } from "./js/auth.js";
+import { renderPolls, bindPolls } from "./js/polls.js";
 import { renderItinerary, bindItinerary } from "./js/itinerary.js";
 import { renderTodos, bindTodos } from "./js/todos.js";
 import { renderRooms, bindRooms } from "./js/rooms.js";
@@ -13,7 +14,7 @@ import { renderSettings, bindSettings } from "./js/settings.js";
 
 function showTab() {
   const tab = (location.hash || "#itinerary").slice(1);
-  const valid = ["itinerary", "ledger", "settle", "lists"].includes(tab) ? tab : "itinerary";
+  const valid = ["polls", "itinerary", "ledger", "settle", "lists"].includes(tab) ? tab : "itinerary";
   $$(".tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === valid));
   $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + valid));
 }
@@ -21,6 +22,7 @@ window.addEventListener("hashchange", showTab);
 
 /* ───────────────────────── 啟動 ───────────────────────── */
 function renderAll() {
+  renderPolls();
   renderItinerary();
   renderTodos();
   renderRooms();
@@ -32,6 +34,7 @@ function renderAll() {
 
 async function init() {
   showTab();
+  bindPolls();
   bindItinerary();
   bindLedger();
   bindSettle();

@@ -14,6 +14,7 @@ export function createLocalStore() {
     d.itinerary ||= [];
     d.todos ||= {};
     d.rooms ||= {};
+    d.polls ||= {};
     return d;
   };
   let data = load();
@@ -33,6 +34,13 @@ export function createLocalStore() {
     async remove(coll, id) { data[coll] = data[coll].filter((x) => x.id !== id); save(); },
     async setItem(field, id, obj) { data[field][id] = obj; save(); },
     async patchItem(field, id, patch) { if (data[field][id]) Object.assign(data[field][id], patch); save(); },
+    async setIn(field, path, value) {
+      const last = path[path.length - 1];
+      const parent = path.slice(0, -1).reduce((o, k) => (o[k] ||= {}), data[field]);
+      if (value === undefined) delete parent[last];
+      else parent[last] = value;
+      save();
+    },
     async removeItem(field, id) { delete data[field][id]; save(); },
     async saveSettings(patch) {
       data.settings = { ...(data.settings || DEFAULT_SETTINGS), ...patch };
@@ -48,7 +56,7 @@ export async function createFirebaseStore(cfg) {
   const app = initializeApp(cfg);
   const db = fs.getFirestore(app);
   const tripRef = fs.doc(db, "trips", TRIP_ID);
-  const data = { settings: null, expenses: [], itinerary: [], todos: {}, rooms: {} };
+  const data = { settings: null, expenses: [], itinerary: [], todos: {}, rooms: {}, polls: {} };
   const ready = { settings: false, expenses: false, itinerary: false };
   const listeners = [];
   const emit = () => {
@@ -66,6 +74,7 @@ export async function createFirebaseStore(cfg) {
     data.settings = snap.exists() ? snap.data().settings || null : null;
     data.todos = snap.exists() ? snap.data().todos || {} : {};
     data.rooms = snap.exists() ? snap.data().rooms || {} : {};
+    data.polls = snap.exists() ? snap.data().polls || {} : {};
     ready.settings = true;
     if (snap.metadata.hasPendingWrites) setStatus("同步中…", "warn");
     else if (snap.metadata.fromCache) setStatus("離線（重新連線後會自動同步）", "warn");
@@ -88,10 +97,12 @@ export async function createFirebaseStore(cfg) {
     update: (coll, id, patch) => fs.updateDoc(fs.doc(tripRef, coll, id), patch),
     remove: (coll, id) => fs.deleteDoc(fs.doc(tripRef, coll, id)),
     saveSettings: (patch) => fs.setDoc(tripRef, { settings: patch }, { merge: true }),
-    // 待辦（todos）與想玩的密室（rooms）存在旅程文件的 map 欄位，
+    // 待辦（todos）、想玩的密室（rooms）與投票（polls）存在旅程文件的 map 欄位，
     // 逐項以欄位路徑更新，多人同時編輯也不會互相覆蓋
     setItem: (field, id, obj) => fs.setDoc(tripRef, { [field]: { [id]: obj } }, { merge: true }),
     patchItem: (field, id, patch) => fs.updateDoc(tripRef, ...Object.entries(patch).flatMap(([k, v]) => [new fs.FieldPath(field, id, k), v])),
+    // 寫入 field 底下任意深度的一格；value 為 undefined 代表刪除
+    setIn: (field, path, value) => fs.updateDoc(tripRef, new fs.FieldPath(field, ...path), value === undefined ? fs.deleteField() : value),
     removeItem: (field, id) => fs.updateDoc(tripRef, new fs.FieldPath(field, id), fs.deleteField()),
   };
 }
